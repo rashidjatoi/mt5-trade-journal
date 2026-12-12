@@ -1,0 +1,7 @@
+# your private trading data and settings
+data/
+export.log
+journal.conf
+magic_names.json
+*.env
+__pycache__/

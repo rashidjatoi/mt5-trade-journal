@@ -1,0 +1,6 @@
+# Copy to journal.conf and edit. journal.conf is ignored by git.
+WINEPREFIX="$HOME/.mt5"                                  # Wine prefix where MetaTrader 5 is installed
+WINE_PYTHON='C:\Python312\python.exe'                    # Windows Python with: pip install MetaTrader5
+MT5_PATH='C:\Program Files\MetaTrader 5\terminal64.exe'  # terminal to read from
+ACC_DIR="$HOME/.config/mt5-accounts"                     # optional: one <login>.env per account (LOGIN, SERVER, PASSWORD)
+SKIP_IF="my_bot.py"                                      # optional: skip the daily update while this process runs

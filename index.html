@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trade Journal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0B0E13;--panel:#131820;--panel2:#1A212B;--text:#E6EDF3;--muted:#8B949E;--border:#262E39;--green:#26C281;--red:#F2555A;--gold:#E8B84A;--blue:#4EA1FF;--purple:#B07CFF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 Inter,"Segoe UI",Ubuntu,"DejaVu Sans",sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(11,14,19,.96);border-bottom:1px solid var(--border);padding:10px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header h1{font-size:16px;margin:0 10px 0 0;color:var(--gold);letter-spacing:.3px}
+label{color:var(--muted);font-size:12px;display:flex;gap:6px;align-items:center}
+select,input{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 7px;font:inherit}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--gold)}
+nav{display:flex;gap:4px;padding:10px 18px 0;border-bottom:1px solid var(--border);background:var(--bg)}
+nav button{border-radius:6px 6px 0 0;border-bottom:none;background:transparent;color:var(--muted);padding:8px 14px}
+nav button.on{background:var(--panel);color:var(--text);border-color:var(--border)}
+main{padding:16px 18px 40px;max-width:1600px;margin:0 auto}
+.grid{display:grid;gap:12px}
+.kpis{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+.kpi{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.kpi .l{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+.kpi .v{font-size:20px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .s{color:var(--muted);font-size:11px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 14px;min-width:0}
+.card h3{margin:0 0 8px;font-size:13px;font-weight:600}
+.card h3 small{color:var(--muted);font-weight:400;margin-left:6px}
+.two{grid-template-columns:repeat(auto-fit,minmax(480px,1fr))}
+.three{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+canvas{width:100%;display:block}
+.pos{color:var(--green)}.neg{color:var(--red)}.mut{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-size:12px;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--panel)}
+td.n,th.n{text-align:right}
+tbody tr:hover{background:var(--panel2);cursor:pointer}
+.tag{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;margin:1px 3px 1px 0;border:1px solid var(--border);background:var(--panel2)}
+.tag.bad{border-color:#5a2a2e;color:#ff9a9d}.tag.good{border-color:#1f4d3a;color:#7fe0b4}.tag.warn{border-color:#5a4a20;color:#f0cf80}
+.bar{height:8px;border-radius:4px;background:var(--red)}
+.bar.g{background:var(--green)}
+.cause td{white-space:normal;vertical-align:top}.cause td.n{white-space:nowrap}
+.pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px;color:var(--muted)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;z-index:20;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 10px}
+#modal .box{background:var(--panel);border:1px solid var(--border);border-radius:12px;width:min(1250px,100%);padding:16px 18px}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 14px;margin:10px 0}
+.facts div{font-size:12px}.facts b{display:block;color:var(--muted);font-weight:400;font-size:11px}
+.why li{margin:5px 0}
+.verdict{font-size:15px;padding:10px 12px;border-radius:8px;margin:8px 0;background:var(--panel2);border-left:4px solid var(--gold)}
+.verdict.L{border-color:var(--red)}.verdict.W{border-color:var(--green)}
+.tip{position:fixed;pointer-events:none;background:#000d;border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;display:none;z-index:30;white-space:pre}
+.empty{padding:60px;text-align:center;color:var(--muted);font-size:15px}
+.note{color:var(--muted);font-size:12px;margin:4px 0 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>◆ Trade Journal</h1>
+  <label>Account <select id="fAcc"></select></label>
+  <label>Symbol <select id="fSym"></select></label>
+  <label>Side <select id="fSide"><option value="">All</option><option>BUY</option><option>SELL</option></select></label>
+  <label>Opened by <select id="fSrc"></select></label>
+  <label>From <input type="date" id="fFrom"></label>
+  <label>To <input type="date" id="fTo"></label>
+  <button id="fReset">Reset</button>
+  <span class="mut" id="gen" style="margin-left:auto"></span>
+</header>
+<nav id="tabs">
+  <button data-t="ov" class="on">Overview</button>
+  <button data-t="loss">Why I lose</button>
+  <button data-t="win">How I win</button>
+  <button data-t="time">Time &amp; habits</button>
+  <button data-t="trades">All trades</button>
+</nav>
+<main>
+  <section id="t-ov">
+    <div class="grid kpis" id="kpis"></div>
+    <div class="grid two" style="margin-top:12px">
+      <div class="card"><h3>Equity curve <small>cumulative net P&amp;L, red = drawdown</small></h3><canvas id="cEq" height="300"></canvas></div>
+      <div class="card"><h3>Daily P&amp;L</h3><canvas id="cDay" height="300"></canvas></div>
+    </div>
+    <div class="grid three" style="margin-top:12px">
+      <div class="card"><h3>P&amp;L by symbol</h3><canvas id="cSym" height="220"></canvas></div>
+      <div class="card"><h3>P&amp;L by how the trade closed</h3><canvas id="cExit" height="220"></canvas></div>
+      <div class="card"><h3>P&amp;L by who opened it</h3><canvas id="cSrc" height="220"></canvas></div>
+    </div>
+    <div class="grid two" style="margin-top:12px">
+      <div class="card"><h3>Distribution of trade results <small>how many trades in each $ bucket</small></h3><canvas id="cHist" height="240"></canvas></div>
+      <div class="card"><h3>Worst 10 &amp; best 10 trades <small>click to open</small></h3><div id="extremes" style="max-height:260px;overflow:auto"></div></div>
+    </div>
+  </section>
+
+  <section id="t-loss" hidden>
+    <div class="verdict L" id="lossHead"></div>
+    <div class="grid two">
+      <div class="card"><h3>What caused my losses <small>main reason per losing trade, by $ lost</small></h3><canvas id="cLossCause" height="300"></canvas></div>
+      <div class="card"><h3>Every loss pattern found <small>a trade can have several</small></h3><div id="lossTable"></div></div>
+    </div>
+    <div class="grid two" style="margin-top:12px">
+      <div class="card"><h3>Profit I gave back <small>each dot is a losing trade: how far it was in profit (x) vs what it lost (y)</small></h3><canvas id="cGive" height="300"></canvas><div class="note">Gold = losers that had been in profit. The top 2% of values are pinned to the edge. Click a dot to open the trade.</div></div>
+      <div class="card"><h3>With the trend vs against it <small>M15 trend at entry (EMA20/EMA50)</small></h3><canvas id="cTrend" height="300"></canvas></div>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>Biggest losses explained</h3><div id="bigLoss"></div></div>
+  </section>
+
+  <section id="t-win" hidden>
+    <div class="verdict W" id="winHead"></div>
+    <div class="grid two">
+      <div class="card"><h3>Where my profit came from <small>main reason per winning trade, by $ won</small></h3><canvas id="cWinCause" height="300"></canvas></div>
+      <div class="card"><h3>Every win pattern found</h3><div id="winTable"></div></div>
+    </div>
+    <div class="grid two" style="margin-top:12px">
+      <div class="card"><h3>How much of the move I captured <small>winning trades: best possible profit (x) vs what I took (y)</small></h3><canvas id="cCapt" height="300"></canvas></div>
+      <div class="card"><h3>R-multiple of each trade <small>result ÷ risk at the stop loss (trades with a stop only)</small></h3><canvas id="cR" height="300"></canvas></div>
+    </div>
+    <div class="card" style="margin-top:12px"><h3>Best wins explained</h3><div id="bigWin"></div></div>
+  </section>
+
+  <section id="t-time" hidden>
+    <div class="grid two">
+      <div class="card"><h3>P&amp;L by hour opened <small>your local time</small></h3><canvas id="cHour" height="260"></canvas></div>
+      <div class="card"><h3>P&amp;L by weekday</h3><canvas id="cWd" height="260"></canvas></div>
+      <div class="card"><h3>P&amp;L by market session <small>UTC sessions</small></h3><canvas id="cSess" height="260"></canvas></div>
+      <div class="card"><h3>P&amp;L by how long the trade was held</h3><canvas id="cDur" height="260"></canvas></div>
+      <div class="card"><h3>P&amp;L by trades per day <small>do I lose on the days I overtrade?</small></h3><canvas id="cTpd" height="260"></canvas></div>
+      <div class="card"><h3>After a loss vs after a win <small>result of the next trade</small></h3><canvas id="cAfter" height="260"></canvas></div>
+    </div>
+  </section>
+
+  <section id="t-trades" hidden>
+    <div class="card">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+        <label>Result <select id="fRes"><option value="">All</option><option value="W">Winners</option><option value="L">Losers</option></select></label>
+        <label>Reason <select id="fTag"><option value="">Any</option></select></label>
+        <span class="mut" id="tCount"></span>
+      </div>
+      <div style="overflow:auto"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+      <div class="pager"><button id="pPrev">◀</button><span id="pInfo"></span><button id="pNext">▶</button></div>
+    </div>
+  </section>
+</main>
+
+<div id="modal"><div class="box" id="mbox"></div></div>
+<div class="tip" id="tip"></div>
+
+<script>window.JBASE = /[?&]demo\b/.test(location.search) ? "demo/" : "data/"; document.write('<script src="' + JBASE + 'journal.js"><\/script>');</script>
+<script>
+"use strict";
+const J = window.JOURNAL;
+const $ = s => document.querySelector(s);
+const C = {green:"#26C281", red:"#F2555A", gold:"#E8B84A", blue:"#4EA1FF", purple:"#B07CFF", muted:"#8B949E", grid:"#202833", text:"#E6EDF3"};
+const MAGIC = (window.JOURNAL && window.JOURNAL.magic_names) || {};   // names for EA magic numbers, from magic_names.json
+const fmt$ = (v, sign=true) => (v==null||isNaN(v)) ? "–" : (sign && v>0 ? "+" : v<0 ? "−" : "") + "$" + Math.abs(v).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+const cls = v => v>0 ? "pos" : v<0 ? "neg" : "mut";
+const pct = v => (v==null||isNaN(v)) ? "–" : (v*100).toFixed(1)+"%";
+const dtf = new Intl.DateTimeFormat(undefined,{year:"numeric",month:"short",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const tstr = t => dtf.format(new Date(t*1000));
+const dkey = t => { const d=new Date(t*1000); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const durStr = s => s<60 ? s+"s" : s<3600 ? Math.round(s/60)+"m" : s<86400 ? (s/3600).toFixed(1)+"h" : (s/86400).toFixed(1)+"d";
+const esc = s => String(s??"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+if (!J) { document.querySelector("main").innerHTML = '<div class="empty">No data yet. Run <b>Trade Journal – Update history</b> (or <code>./journal.sh update</code>) to export your MT5 history, or open <a style="color:#E8B84A" href="?demo">the demo</a>.</div>'; throw new Error("no data"); }
+
+/* ---------- prepare trades ---------- */
+const ACC = Object.fromEntries(J.accounts.map(a => [a.login, a]));
+const T = J.trades;
+T.forEach((t, i) => {
+  t.i = i;
+  const f = (ACC[t.account] && ACC[t.account].currency === "USC") ? 0.01 : 1; t.f = f;
+  for (const k of ["net","profit","swap","commission","mfe_usd","mae_usd","risk_usd"]) if (t[k] != null) t[k] = t[k]*f;
+  t.k *= f;
+  t.dur = t.close_time - t.open_time;
+  t.win = t.net > 0;
+  t.src = t.open_reason === "bot/EA" ? (MAGIC[t.magic] || "EA magic " + t.magic) : (t.open_reason === "mobile" ? "Phone (mobile app)" : t.open_reason === "manual" ? "Desktop (by hand)" : t.open_reason);
+  const h = new Date(t.open_time*1000).getUTCHours();
+  t.sess = h < 7 ? "Asia (00–07 UTC)" : h < 12 ? "London (07–12)" : h < 16 ? "London+NY (12–16)" : h < 21 ? "New York (16–21)" : "Rollover (21–24)";
+});
+// running balance and "previous trade" per account
+const byAcc = {};
+T.forEach(t => (byAcc[t.account] = byAcc[t.account] || []).push(t));
+for (const [acc, ts] of Object.entries(byAcc)) {
+  const f = ts[0].f;
+  const ops = J.balance_ops.filter(o => o.account == acc).sort((a,b) => a.time-b.time);
+  const closes = ts.map(t => t.close_time), pref = [0];
+  ts.forEach(t => pref.push(pref[pref.length-1] + t.net));
+  const bs = (arr, x) => { let lo=0, hi=arr.length; while (lo<hi) { const m=(lo+hi)>>1; if (arr[m] <= x) lo=m+1; else hi=m; } return lo; };
+  ts.forEach((t, j) => {
+    const n = bs(closes, t.open_time);
+    let dep = 0; for (const o of ops) { if (o.time <= t.open_time) dep += o.amount*f; else break; }
+    t.bal = dep + pref[n];
+    t.prev = n > 0 ? ts[n-1] : null;
+    if (t.prev === t) t.prev = n > 1 ? ts[n-2] : null;
+    t.dayCount = 0;
+  });
+  const perDay = {}; ts.forEach(t => { const k = dkey(t.open_time); perDay[k] = (perDay[k]||0)+1; });
+  ts.forEach(t => t.dayCount = perDay[dkey(t.open_time)]);
+}
+
+/* ---------- the "why" engine ---------- */
+const TAGS = {
+  stopout:   {l:"Margin stop-out", s:"bad", d:"The broker force-closed it: the account ran out of margin. Lots were too big for the balance."},
+  no_sl:     {l:"No stop loss", s:"bad", d:"No stop loss was set, so nothing limited the loss."},
+  oversize:  {l:"Risked too much", s:"bad", d:"One trade lost a big part of the account."},
+  gave_back: {l:"Gave back profit", s:"bad", d:"The trade was in profit first, then turned into a loss. No breakeven, trailing stop or partial take-profit."},
+  never:     {l:"Wrong from the start", s:"bad", d:"Price went against the trade almost right away and never came back. Bad entry or wrong direction."},
+  instant:   {l:"Stopped out in seconds", s:"bad", d:"Hit the stop within 2 minutes. The stop was inside normal noise or spread, or the entry was mistimed."},
+  tight_sl:  {l:"Stop too tight", s:"warn", d:"The stop was much smaller than normal 15-minute volatility (ATR), so ordinary moves hit it."},
+  against:   {l:"Against the trend", s:"warn", d:"Bought in a downtrend or sold in an uptrend (M15 EMA20/EMA50)."},
+  chase:     {l:"Chased the move", s:"warn", d:"Bought near the top or sold near the bottom of the last 20 candles, or at an RSI extreme."},
+  revenge:   {l:"Revenge / rushed entry", s:"warn", d:"Opened within 5 minutes of closing a losing trade."},
+  overtrade: {l:"Overtrading day", s:"warn", d:"Taken on a day with 30 or more trades on this account."},
+  costs:     {l:"Costs ate the profit", s:"warn", d:"Price moved in your favour, but commission and swap turned it into a loss."},
+  cut_worst: {l:"Closed at the worst point", s:"warn", d:"Closed by hand at or near the lowest point of the trade, which looks like a panic exit."},
+  rollover:  {l:"Rollover hours", s:"warn", d:"Opened 21:00–24:00 UTC, when spreads widen and liquidity is thin."},
+  // wins
+  tp:        {l:"Take-profit hit", s:"good", d:"Price reached your planned target. The plan worked."},
+  with:      {l:"With the trend", s:"good", d:"Traded in the direction of the M15 trend (EMA20/EMA50)."},
+  clean:     {l:"Clean entry", s:"good", d:"Barely went against you before going your way."},
+  pullback:  {l:"Bought the dip / sold the rip", s:"good", d:"Entered on a pullback inside the trend (RSI cooled off, not at the extreme)."},
+  captured:  {l:"Took most of the move", s:"good", d:"Closed near the best price the trade reached."},
+  left:      {l:"Left money on the table", s:"warn", d:"The trade went much further your way than where you closed."},
+  survived:  {l:"Survived a big drawdown", s:"warn", d:"Was deep in loss before it recovered. This is a lucky win and a risky habit."},
+  big_r:     {l:"Big R win (≥2R)", s:"good", d:"Made at least twice the amount risked."},
+  trail:     {l:"Trailed / protected", s:"good", d:"Closed by a stop that had been moved into profit."},
+  quick:     {l:"Quick scalp", s:"good", d:"In and out in under 5 minutes."},
+};
+function diagnose(t) {
+  if (t._dx) return t._dx;
+  const g = [], m = t.ctx && t.ctx.m15, h1 = t.ctx && t.ctx.h1, loss = Math.abs(t.net);
+  const add = (k, detail, w) => g.push({k, detail, w});
+  const pxStop = t.sl ? (t.dir === 1 ? t.sl > t.open_price : t.sl < t.open_price) : false; // stop moved into profit
+  if (!t.win) {
+    if (t.close_reason === "stop out (margin)") add("stopout", `Force-closed by the broker at ${t.close_price}.`, 100);
+    if (!t.sl) add("no_sl", `Lost ${fmt$(t.net)} with no stop loss in place.`, 60);
+    if (t.bal > 0 && loss / t.bal >= 0.05) add("oversize", `This one loss was ${(loss/t.bal*100).toFixed(1)}% of the ${fmt$(t.bal,false)} balance (${t.lots} lots).`, 70 + Math.min(loss/t.bal*100, 30));
+    if (t.mfe_usd > 0 && t.mfe_usd >= Math.max(0.5*loss, 0.3*(t.risk_usd||loss)) && t.mfe_usd >= 0.2) add("gave_back", `It was up to ${fmt$(t.mfe_usd)} in profit${t.mfe_time ? " at " + tstr(t.mfe_time) : ""}, then closed at ${fmt$(t.net)}.`, 55 + Math.min(t.mfe_usd/Math.max(loss,0.01)*10, 25));
+    else if (t.mae_px > 0 && t.mfe_px < 0.15*t.mae_px) add("never", `Best it ever got was ${fmt$(t.mfe_usd)}; worst was ${fmt$(-t.mae_usd)}.`, 50);
+    if (t.close_reason === "stop loss" && t.dur < 120) add("instant", `Stopped out after ${durStr(t.dur)}.`, 52);
+    if (t.sl && m && m.atr && t.risk_px < 0.5*m.atr) add("tight_sl", `Stop distance ${t.risk_px.toFixed(t.digits)} vs M15 ATR ${m.atr.toFixed(t.digits)} (${(t.risk_px/m.atr).toFixed(2)}×).`, 40);
+    if (m && m.with_trend === false) add("against", `${t.side} while the M15 trend was ${m.trend>0?"UP":"DOWN"}${h1 && h1.with_trend===false ? " (H1 too)" : ""}.`, h1 && h1.with_trend===false ? 45 : 35);
+    if (m && ((t.dir===1 && (m.rsi>70 || m.pos_in_range>0.9)) || (t.dir===-1 && (m.rsi<30 || m.pos_in_range<0.1)))) add("chase", `M15 RSI ${m.rsi?.toFixed(0)}, price at ${(m.pos_in_range*100).toFixed(0)}% of the 20-candle range.`, 33);
+    if (t.prev && !t.prev.win && t.open_time - t.prev.close_time < 300 && t.open_time >= t.prev.close_time) add("revenge", `Opened ${durStr(t.open_time - t.prev.close_time)} after a ${fmt$(t.prev.net)} loss.`, 30);
+    if (t.dayCount >= 30) add("overtrade", `${t.dayCount} trades that day on this account.`, 20);
+    if (t.profit > 0 && t.net <= 0) add("costs", `Price made ${fmt$(t.profit)}, costs ${fmt$(t.swap + t.commission)}.`, 45);
+    if (["manual","mobile","web"].includes(t.close_reason) && t.mae_usd > 0 && loss >= 0.9*t.mae_usd) add("cut_worst", `Closed by hand at ${fmt$(t.net)}; the worst point was ${fmt$(-t.mae_usd)}.`, 32);
+    if (t.sess.startsWith("Rollover")) add("rollover", "", 15);
+  } else {
+    if (t.close_reason === "take profit") add("tp", `Target ${t.tp} reached after ${durStr(t.dur)}.`, 60);
+    if (t.close_reason === "stop loss" && pxStop) add("trail", `Stop had been moved to ${t.sl} (into profit).`, 55);
+    if (m && m.with_trend === true) add("with", `${t.side} with the M15 trend${h1 && h1.with_trend ? " and the H1 trend" : ""}.`, h1 && h1.with_trend ? 50 : 42);
+    if (m && m.with_trend === true && ((t.dir===1 && m.rsi<50) || (t.dir===-1 && m.rsi>50))) add("pullback", `M15 RSI ${m.rsi.toFixed(0)} at entry.`, 45);
+    if (t.mfe_usd > 0 && t.mae_usd <= 0.25*t.mfe_usd) add("clean", `Worst point only ${fmt$(-t.mae_usd)} vs best ${fmt$(t.mfe_usd)}.`, 40);
+    if (t.mfe_usd > 0) {
+      const eff = t.net / t.mfe_usd;
+      if (eff >= 0.75) add("captured", `Kept ${(eff*100).toFixed(0)}% of the best price (${fmt$(t.mfe_usd)}).`, 38);
+      else if (t.mfe_usd - t.net > Math.max(t.net, 0.2)) add("left", `Best was ${fmt$(t.mfe_usd)}, you took ${fmt$(t.net)}: ${fmt$(t.mfe_usd - t.net, false)} left.`, 25);
+    }
+    if (t.mae_usd > 2*t.net && t.mae_usd > 0.2) add("survived", `Was down ${fmt$(-t.mae_usd)} before ending at ${fmt$(t.net)}.`, 30);
+    if (t.r != null && t.r >= 2) add("big_r", `${t.r.toFixed(2)}R.`, 48);
+    if (t.dur < 300) add("quick", `Held ${durStr(t.dur)}.`, 10);
+  }
+  g.sort((a,b) => b.w - a.w);
+  const main = g[0] ? g[0].k : (t.win ? "other_w" : "other_l");
+  return t._dx = {tags: g, main};
+}
+TAGS.other_l = {l:"No clear pattern", s:"warn", d:"Normal loss: none of the checks flagged it."};
+TAGS.other_w = {l:"No clear pattern", s:"good", d:"Profit with no specific edge detected."};
+
+function verdictText(t) {
+  const dx = diagnose(t);
+  const top = dx.tags.slice(0, 3).map(x => TAGS[x.k].l.toLowerCase());
+  if (!t.win) return `Lost ${fmt$(t.net,false)} mainly because: ${top.length ? top.join(", then ") : "no single pattern"}.`;
+  return `Made ${fmt$(t.net)}: ${top.length ? top.join(", ") : "profit with no specific edge detected"}.`;
+}
+
+/* ---------- filters ---------- */
+const opt = (sel, vals, all="All") => { sel.innerHTML = `<option value="">${all}</option>` + vals.map(v => `<option value="${esc(v[0])}">${esc(v[1])}</option>`).join(""); };
+opt($("#fAcc"), J.accounts.map(a => [a.login, `${a.login} · ${a.real ? "REAL" : "demo"} · ${a.currency}${a.stale ? " · not updated" : ""}`]), "All accounts");
+opt($("#fSym"), [...new Set(T.map(t => t.symbol))].sort().map(s => [s, s]));
+opt($("#fSrc"), [...new Set(T.map(t => t.src))].sort().map(s => [s, s]));
+opt($("#fTag"), Object.entries(TAGS).map(([k, v]) => [k, v.l]));
+const minD = T.length ? dkey(T[0].close_time) : "", maxD = T.length ? dkey(T[T.length-1].close_time) : "";
+$("#gen").textContent = (JBASE === "demo/" ? "DEMO DATA · " : "") + `Exported ${tstr(J.generated)} · ${T.length.toLocaleString()} trades · times in your local timezone`
+  + (J.accounts.some(a => a.stale) ? ` · ⚠ ${J.accounts.filter(a => a.stale).map(a => a.login).join(", ")}: last update failed, showing older data` : "");
+const resetF = () => { $("#fAcc").value = $("#fSym").value = $("#fSide").value = $("#fSrc").value = ""; $("#fFrom").value = minD; $("#fTo").value = maxD; };
+resetF();
+function filtered() {
+  const a = $("#fAcc").value, s = $("#fSym").value, sd = $("#fSide").value, src = $("#fSrc").value, fr = $("#fFrom").value, to = $("#fTo").value;
+  return T.filter(t => (!a || t.account == a) && (!s || t.symbol === s) && (!sd || t.side === sd) && (!src || t.src === src)
+    && (!fr || dkey(t.close_time) >= fr) && (!to || dkey(t.close_time) <= to));
+}
+
+/* ---------- chart helpers (canvas, no libraries) ---------- */
+const tip = $("#tip");
+function setup(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = +cv.getAttribute("height");
+  cv.style.height = h + "px"; cv.width = w*dpr; cv.height = h*dpr;
+  const x = cv.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,w,h); x.font = "11px Inter, Ubuntu, sans-serif";
+  return [x, w, h];
+}
+function nice(lo, hi, n=5) {
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const span = hi - lo, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0))), r = step0 / mag;
+  const step = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag, out = [];
+  for (let v = Math.ceil(lo/step)*step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+const short$ = v => { const a = Math.abs(v); return (v<0?"−":"") + "$" + (a>=1e6 ? (a/1e6).toFixed(1)+"M" : a>=1e3 ? (a/1e3).toFixed(1)+"k" : a>=10 ? a.toFixed(0) : a.toFixed(2)); };
+function yAxis(x, w, h, pad, lo, hi, f=short$) {
+  const ticks = nice(lo, hi), Y = v => pad.t + (hi - v) / (hi - lo) * (h - pad.t - pad.b);
+  x.strokeStyle = C.grid; x.fillStyle = C.muted; x.textAlign = "right"; x.textBaseline = "middle";
+  ticks.forEach(v => { if (v < lo || v > hi) return; const y = Y(v); x.beginPath(); x.moveTo(pad.l, y); x.lineTo(w - pad.r, y); x.stroke(); x.fillText(f(v), pad.l - 6, y); });
+  if (lo < 0 && hi > 0) { x.strokeStyle = "#3a4452"; x.beginPath(); x.moveTo(pad.l, Y(0)); x.lineTo(w - pad.r, Y(0)); x.stroke(); }
+  return Y;
+}
+function hover(cv, fn) {
+  cv.onmousemove = e => { const r = cv.getBoundingClientRect(), s = fn(e.clientX - r.left, e.clientY - r.top);
+    if (s) { tip.style.display = "block"; tip.textContent = s; tip.style.left = Math.min(e.clientX + 14, innerWidth - 260) + "px"; tip.style.top = (e.clientY + 14) + "px"; } else tip.style.display = "none"; };
+  cv.onmouseleave = () => tip.style.display = "none";
+}
+function equity(cv, ts) {
+  const [x, w, h] = setup(cv), pad = {l:62, r:12, t:10, b:24};
+  if (!ts.length) return;
+  let c = 0, peak = 0; const pts = ts.map(t => { c += t.net; peak = Math.max(peak, c); return {t: t.close_time, v: c, dd: c - peak}; });
+  const lo = Math.min(0, ...pts.map(p => p.v)), hi = Math.max(0, ...pts.map(p => p.v));
+  const Y = yAxis(x, w, h, pad, lo, hi), X = i => pad.l + i / Math.max(pts.length - 1, 1) * (w - pad.l - pad.r);
+  x.fillStyle = "rgba(242,85,90,.18)"; x.beginPath(); x.moveTo(X(0), Y(pts[0].v - pts[0].dd));
+  pts.forEach((p, i) => x.lineTo(X(i), Y(p.v - p.dd))); for (let i = pts.length - 1; i >= 0; i--) x.lineTo(X(i), Y(pts[i].v)); x.fill();
+  x.strokeStyle = C.gold; x.lineWidth = 1.6; x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(X(i), Y(p.v)) : x.moveTo(X(i), Y(p.v))); x.stroke(); x.lineWidth = 1;
+  x.fillStyle = C.muted; x.textAlign = "center"; x.textBaseline = "top";
+  for (let k = 0; k <= 4; k++) { const i = Math.round(k/4*(pts.length-1)); x.fillText(dkey(pts[i].t).slice(5), X(i), h - pad.b + 6); }
+  hover(cv, mx => { const i = Math.round((mx - pad.l) / (w - pad.l - pad.r) * (pts.length - 1)); const p = pts[i]; if (!p) return null;
+    return `${tstr(p.t)}\nTrade #${i+1}\nEquity ${fmt$(p.v)}\nDrawdown ${fmt$(p.dd)}`; });
+}
+/* bars: items [{label, v, sub}], horizontal labels below */
+function bars(cv, items, opts={}) {
+  const [x, w, h] = setup(cv), pad = {l:62, r:10, t:12, b: opts.rot ? 70 : 30};
+  if (!items.length) return;
+  const lo = Math.min(0, ...items.map(i => i.v)), hi = Math.max(0, ...items.map(i => i.v));
+  const Y = yAxis(x, w, h, pad, lo, hi, opts.yf || short$), bw = (w - pad.l - pad.r) / items.length;
+  items.forEach((it, i) => {
+    const x0 = pad.l + i*bw + bw*0.15, y0 = Y(Math.max(it.v, 0)), y1 = Y(Math.min(it.v, 0));
+    x.fillStyle = it.color || (it.v >= 0 ? C.green : C.red); x.fillRect(x0, y0, Math.max(bw*0.7, 1), Math.max(y1 - y0, 1));
+    if (opts.rot || bw > 36 || i % Math.ceil(36/bw) === 0) {
+      x.fillStyle = C.muted; x.save();
+      if (opts.rot) { x.translate(x0 + bw*0.35, h - pad.b + 6); x.rotate(-Math.PI/4); x.textAlign = "right"; x.textBaseline = "middle"; x.fillText(String(it.label).slice(0, 24), 0, 0); }
+      else { x.textAlign = "center"; x.textBaseline = "top"; x.fillText(it.label, x0 + bw*0.35, h - pad.b + 6); }
+      x.restore();
+    }
+  });
+  hover(cv, mx => { const i = Math.floor((mx - pad.l) / bw), it = items[i]; return it ? `${it.full || it.label}\n${opts.vf ? opts.vf(it.v) : fmt$(it.v)}${it.sub ? "\n" + it.sub : ""}` : null; });
+}
+/* horizontal bars, for categories with long names */
+function hbars(cv, items, opts={}) {
+  const n = Math.max(items.length, 1), rowH = 26; cv.setAttribute("height", Math.max(120, n*rowH + 20));
+  const [x, w, h] = setup(cv), lw = Math.min(170, w*0.32), pad = {l: lw + 8, r: 175, t: 6};
+  if (!items.length) { x.fillStyle = C.muted; x.fillText("No trades", 10, 20); return; }
+  const mx = Math.max(...items.map(i => Math.abs(i.v))) || 1, lo = Math.min(0, ...items.map(i => i.v)), hi = Math.max(0, ...items.map(i => i.v));
+  const span = (hi - lo) || 1, X = v => pad.l + (v - lo) / span * (w - pad.l - pad.r);
+  items.forEach((it, i) => {
+    const y = pad.t + i*rowH; x.fillStyle = C.text; x.textAlign = "right"; x.textBaseline = "middle"; x.fillText(String(it.label).slice(0, 30), lw, y + rowH/2);
+    const a = X(Math.min(0, it.v)), b = X(Math.max(0, it.v)); x.fillStyle = it.color || (it.v >= 0 ? C.green : C.red); x.fillRect(a, y + 5, Math.max(b - a, 1.5), rowH - 10);
+    x.fillStyle = C.muted; x.textAlign = "left"; x.fillText((opts.vf || short$)(it.v) + (it.sub ? "  " + it.sub : ""), Math.max(b, X(0)) + 5, y + rowH/2);
+  });
+  hover(cv, (mx_, my) => { const it = items[Math.floor((my - pad.t) / rowH)]; return it ? `${it.full || it.label}\n${(opts.vf || fmt$)(it.v)}${it.tip ? "\n" + it.tip : ""}` : null; });
+}
+function scatter(cv, pts, opts) {
+  const [x, w, h] = setup(cv), pad = {l:62, r:12, t:10, b:30};
+  if (!pts.length) return;
+  const qq = (a, p) => { const b = [...a].sort((m, n) => m - n); return b[Math.floor(p*(b.length-1))]; };
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const xl = Math.min(0, ...xs), xh = qq(xs, 0.98)*1.1 || 1, yl = Math.min(0, qq(ys, 0.02)*1.1), yh = Math.max(0, qq(ys, 0.98)*1.1) || 1;
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  const Y = yAxis(x, w, h, pad, yl, yh), X = v => pad.l + (v - xl) / ((xh - xl) || 1) * (w - pad.l - pad.r);
+  x.fillStyle = C.muted; x.textAlign = "center"; x.textBaseline = "top";
+  nice(xl, xh).forEach(v => { if (v >= xl && v <= xh) x.fillText(short$(v), X(v), h - pad.b + 6); });
+  if (opts.diag) { x.strokeStyle = "#3a4452"; x.setLineDash([4,4]); x.beginPath(); x.moveTo(X(0), Y(0)); const m = Math.min(xh, yh); x.lineTo(X(m), Y(m)); x.stroke(); x.setLineDash([]); }
+  pts.forEach(p => { const out = p.x > xh || p.y > yh || p.y < yl; x.fillStyle = p.c; x.globalAlpha = out ? .9 : .55; x.beginPath(); x.arc(X(cl(p.x, xl, xh)), Y(cl(p.y, yl, yh)), out ? 4.5 : 3, 0, 7); x.fill(); }); x.globalAlpha = 1;
+  const P = pts.map(p => [X(cl(p.x, xl, xh)), Y(cl(p.y, yl, yh)), p]);
+  hover(cv, (mx, my) => { let best = null, bd = 64; for (const q of P) { const d = (q[0]-mx)**2 + (q[1]-my)**2; if (d < bd) { bd = d; best = q[2]; } } return best ? opts.tip(best) : null; });
+  cv.onclick = e => { const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; let best = null, bd = 64;
+    for (const q of P) { const d = (q[0]-mx)**2 + (q[1]-my)**2; if (d < bd) { bd = d; best = q[2]; } } if (best && best.t) openTrade(best.t); };
+}
+
+/* ---------- stats ---------- */
+function stats(ts) {
+  const w = ts.filter(t => t.win), l = ts.filter(t => !t.win), sum = a => a.reduce((s, t) => s + t.net, 0);
+  const gw = sum(w), gl = -sum(l); let c = 0, peak = 0, dd = 0, st = 0, maxL = 0, maxW = 0, sw = 0;
+  ts.forEach(t => { c += t.net; peak = Math.max(peak, c); dd = Math.min(dd, c - peak);
+    if (t.win) { sw++; st = 0; maxW = Math.max(maxW, sw); } else { st++; sw = 0; maxL = Math.max(maxL, st); } });
+  const rs = ts.filter(t => t.r != null);
+  return {n: ts.length, net: gw - gl, wins: w.length, losses: l.length, wr: ts.length ? w.length/ts.length : NaN, pf: gl ? gw/gl : (gw ? Infinity : NaN),
+    aw: w.length ? gw/w.length : 0, al: l.length ? -gl/l.length : 0, exp: ts.length ? (gw-gl)/ts.length : 0, dd, maxL, maxW,
+    best: ts.reduce((m, t) => t.net > m ? t.net : m, -Infinity), worst: ts.reduce((m, t) => t.net < m ? t.net : m, Infinity),
+    so: ts.filter(t => t.close_reason === "stop out (margin)").length, nosl: ts.filter(t => !t.sl).length,
+    avgR: rs.length ? rs.reduce((s, t) => s + t.r, 0)/rs.length : null, costs: ts.reduce((s, t) => s + t.swap + t.commission, 0),
+    vol: ts.reduce((s, t) => s + t.lots, 0)};
+}
+function groupBy(ts, keyf, order) {
+  const m = new Map(); ts.forEach(t => { const k = keyf(t); if (!m.has(k)) m.set(k, []); m.get(k).push(t); });
+  let ks = [...m.keys()]; if (order) ks = order.filter(k => m.has(k)); else ks.sort((a, b) => stats(m.get(b)).net - stats(m.get(a)).net);
+  return ks.map(k => { const s = stats(m.get(k)); return {label: k, v: s.net, sub: `${s.n} trades · ${pct(s.wr)} win`, tip: `${s.n} trades, win rate ${pct(s.wr)}, PF ${isFinite(s.pf) ? s.pf.toFixed(2) : "∞"}`, s}; });
+}
+const kpi = (l, v, s="", c="") => `<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`;
+
+/* ---------- renderers ---------- */
+let CUR = [];
+function renderOverview(ts) {
+  const s = stats(ts);
+  $("#kpis").innerHTML = [
+    kpi("Net P&L", fmt$(s.net), `${s.n.toLocaleString()} trades · ${s.vol.toFixed(2)} lots`, cls(s.net)),
+    kpi("Win rate", pct(s.wr), `${s.wins} wins / ${s.losses} losses`),
+    kpi("Profit factor", isFinite(s.pf) ? s.pf.toFixed(2) : "∞", "gross win ÷ gross loss (>1.3 is good)", s.pf >= 1 ? "pos" : "neg"),
+    kpi("Expectancy", fmt$(s.exp), "average result per trade", cls(s.exp)),
+    kpi("Average win", fmt$(s.aw), `avg loss ${fmt$(s.al)}`, "pos"),
+    kpi("Win/loss size", s.al ? (s.aw / -s.al).toFixed(2) + "×" : "–", "avg win ÷ avg loss"),
+    kpi("Max drawdown", fmt$(s.dd), "worst peak-to-trough", "neg"),
+    kpi("Best / worst", `<span class="pos">${fmt$(s.best)}</span>`, `worst <span class="neg">${fmt$(s.worst)}</span>`),
+    kpi("Streaks", `${s.maxW}W / ${s.maxL}L`, "longest win / loss run"),
+    kpi("Margin stop-outs", s.so, s.so ? "account blown on these" : "none", s.so ? "neg" : "pos"),
+    kpi("No stop loss", pct(s.n ? s.nosl/s.n : 0), `${s.nosl} trades without SL`, s.nosl/s.n > .2 ? "neg" : ""),
+    kpi("Costs paid", fmt$(s.costs), "commission + swap", cls(s.costs)),
+  ].join("");
+  equity($("#cEq"), ts);
+  const days = new Map(); ts.forEach(t => { const k = dkey(t.close_time); days.set(k, (days.get(k) || 0) + t.net); });
+  const dn = new Map(); ts.forEach(t => { const k = dkey(t.close_time); dn.set(k, (dn.get(k) || 0) + 1); });
+  bars($("#cDay"), [...days.keys()].sort().map(k => ({label: k.slice(5), full: k, v: days.get(k), sub: `${dn.get(k)} trades`})));
+  hbars($("#cSym"), groupBy(ts, t => t.symbol));
+  hbars($("#cExit"), groupBy(ts, t => t.close_reason));
+  hbars($("#cSrc"), groupBy(ts, t => t.src));
+  // histogram
+  if (ts.length) {
+    const vals = ts.map(t => t.net).sort((a, b) => a - b), q = p => vals[Math.floor(p*(vals.length-1))];
+    const lo = q(0.01), hi = q(0.99), nb = 30, step = (hi - lo) / nb || 1, cnt = Array(nb).fill(0);
+    vals.forEach(v => cnt[Math.max(0, Math.min(nb-1, Math.floor((v - lo) / step)))]++);
+    bars($("#cHist"), cnt.map((c, i) => { const a = lo + i*step; return {label: i % 5 === 0 ? short$(a) : "", full: `${fmt$(a)} to ${fmt$(a + step)}`, v: c, color: a + step/2 >= 0 ? C.green : C.red}; }), {yf: v => v.toFixed(0), vf: v => v + " trades"});
+  }
+  const sorted = [...ts].sort((a, b) => a.net - b.net), ex = [...sorted.slice(0, 10), ...sorted.slice(-10).reverse()];
+  $("#extremes").innerHTML = miniTable(ex);
+}
+function miniTable(ts) {
+  return `<table><thead><tr><th>Closed</th><th>Symbol</th><th>Side</th><th class="n">Lots</th><th class="n">Net</th><th>Main reason</th></tr></thead><tbody>` +
+    ts.map(t => { const dx = diagnose(t); return `<tr data-i="${t.i}"><td>${tstr(t.close_time)}</td><td>${t.symbol}</td><td>${t.side}</td><td class="n">${t.lots}</td><td class="n ${cls(t.net)}">${fmt$(t.net)}</td><td><span class="tag ${TAGS[dx.main].s}">${TAGS[dx.main].l}</span></td></tr>`; }).join("") + "</tbody></table>";
+}
+function causeTable(ts, kind) {
+  const m = new Map(), tot = ts.reduce((s, t) => s + Math.abs(t.net), 0) || 1;
+  ts.forEach(t => diagnose(t).tags.forEach(g => { const e = m.get(g.k) || {n: 0, v: 0}; e.n++; e.v += t.net; m.set(g.k, e); }));
+  const rows = [...m.entries()].sort((a, b) => Math.abs(b[1].v) - Math.abs(a[1].v)), mx = Math.max(...rows.map(r => Math.abs(r[1].v)), 1);
+  return `<table class="cause"><thead><tr><th>Pattern</th><th class="n">Trades</th><th class="n">${kind === "L" ? "Lost" : "Won"}</th><th style="width:28%">Share</th></tr></thead><tbody>` +
+    rows.map(([k, e]) => `<tr data-tag="${k}"><td><span class="tag ${TAGS[k].s}">${TAGS[k].l}</span><div class="mut" style="font-size:11px;margin-top:2px">${TAGS[k].d}</div></td><td class="n">${e.n} <span class="mut">(${pct(e.n/ts.length)})</span></td><td class="n ${cls(e.v)}">${fmt$(e.v)}</td><td><div class="bar ${kind === "W" ? "g" : ""}" style="width:${Math.abs(e.v)/mx*100}%"></div><span class="mut" style="font-size:11px">${pct(Math.abs(e.v)/tot)} of all</span></td></tr>`).join("") +
+    "</tbody></table><p class='note'>Click a pattern to list those trades.</p>";
+}
+function explainList(ts) {
+  return ts.map(t => { const dx = diagnose(t);
+    return `<div style="border-bottom:1px solid var(--border);padding:8px 0;cursor:pointer" data-i="${t.i}"><b class="${cls(t.net)}">${fmt$(t.net)}</b> · ${t.side} ${t.lots} ${t.symbol} · ${tstr(t.open_time)} · held ${durStr(t.dur)} · <span class="mut">${t.src}, closed by ${t.close_reason}</span>
+      <div style="margin-top:4px">${dx.tags.map(g => `<span class="tag ${TAGS[g.k].s}" title="${esc(TAGS[g.k].d)}">${TAGS[g.k].l}</span>`).join("")}</div>
+      <div class="mut" style="font-size:12px;margin-top:3px">${dx.tags.slice(0, 3).map(g => esc(g.detail)).filter(Boolean).join(" · ")}</div></div>`; }).join("");
+}
+function renderLoss(ts) {
+  const L = ts.filter(t => !t.win), s = stats(ts);
+  const g = groupBy(L, t => TAGS[diagnose(t).main].l).sort((a, b) => a.v - b.v); hbars($("#cLossCause"), g);
+  $("#lossTable").innerHTML = L.length ? causeTable(L, "L") : '<div class="empty">No losing trades 🎉</div>';
+  const top = g[0], lossSum = L.reduce((a, t) => a + t.net, 0);
+  const gaveBack = L.filter(t => diagnose(t).tags.some(x => x.k === "gave_back")), gb = gaveBack.reduce((a, t) => a + t.net, 0);
+  $("#lossHead").innerHTML = L.length ? `<b>${L.length.toLocaleString()} losing trades cost ${fmt$(lossSum)}.</b> The biggest reason was <b>${top.label}</b> (${fmt$(top.v)}, ${top.s.n} trades).` +
+    (gaveBack.length ? ` <b>${gaveBack.length}</b> losers (${pct(gaveBack.length/L.length)}) were in profit first: a breakeven/trailing rule could have saved part of ${fmt$(gb)}.` : "") +
+    (s.so ? ` <b>${s.so} margin stop-outs</b>: position size was too big for the account.` : "") : "No losing trades in this filter.";
+  scatter($("#cGive"), L.map(t => ({x: t.mfe_usd || 0, y: -t.net, c: diagnose(t).tags.some(x => x.k === "gave_back") ? C.gold : C.red, t})),
+    {tip: p => `${p.t.side} ${p.t.symbol} ${tstr(p.t.open_time)}\nwas up ${fmt$(p.t.mfe_usd)} → lost ${fmt$(p.t.net)}\n(click to open)`});
+  const tr = groupBy(ts, t => !t.ctx || !t.ctx.m15 ? "no data" : t.ctx.m15.with_trend === true ? "With M15 trend" : t.ctx.m15.with_trend === false ? "Against M15 trend" : "No clear trend", ["With M15 trend", "No clear trend", "Against M15 trend", "no data"]);
+  hbars($("#cTrend"), tr);
+  $("#bigLoss").innerHTML = explainList([...L].sort((a, b) => a.net - b.net).slice(0, 15));
+}
+function renderWin(ts) {
+  const W = ts.filter(t => t.win);
+  const g = groupBy(W, t => TAGS[diagnose(t).main].l); hbars($("#cWinCause"), g);
+  $("#winTable").innerHTML = W.length ? causeTable(W, "W") : '<div class="empty">No winning trades in this filter.</div>';
+  const sumW = W.reduce((a, t) => a + t.net, 0), left = W.reduce((a, t) => a + Math.max(0, (t.mfe_usd || 0) - t.net), 0);
+  const withT = W.filter(t => t.ctx && t.ctx.m15 && t.ctx.m15.with_trend).length;
+  $("#winHead").innerHTML = W.length ? `<b>${W.length.toLocaleString()} winning trades made ${fmt$(sumW)}.</b> Most profit came from <b>${g[0].label}</b> (${fmt$(g[0].v)}). ${pct(withT/W.length)} of wins were with the M15 trend. You left about <b>${fmt$(left, false)}</b> on the table versus the best price each winner reached.` : "No winning trades in this filter.";
+  scatter($("#cCapt"), W.map(t => ({x: t.mfe_usd || 0, y: t.net, c: C.green, t})), {diag: true, tip: p => `${p.t.side} ${p.t.symbol} ${tstr(p.t.open_time)}\nbest ${fmt$(p.t.mfe_usd)} → took ${fmt$(p.t.net)}\n(click to open)`});
+  const rs = ts.filter(t => t.r != null), bins = [-5,-3,-2,-1.5,-1,-0.5,0,0.5,1,1.5,2,3,5,1e9];
+  const cnt = bins.slice(0, -1).map((b, i) => ({label: i === bins.length-2 ? "≥5R" : b + "R", full: `${b}R to ${bins[i+1] > 1e8 ? "∞" : bins[i+1] + "R"}`, v: 0, color: b >= 0 ? C.green : C.red}));
+  rs.forEach(t => { let i = bins.findIndex((b, j) => t.r >= b && t.r < bins[j+1]); if (i < 0) i = 0; cnt[i].v++; });
+  bars($("#cR"), cnt, {yf: v => v.toFixed(0), vf: v => v + " trades"});
+  $("#bigWin").innerHTML = explainList([...W].sort((a, b) => b.net - a.net).slice(0, 15));
+}
+function renderTime(ts) {
+  const H = Array.from({length: 24}, (_, h) => String(h).padStart(2, "0"));
+  bars($("#cHour"), groupBy(ts, t => String(new Date(t.open_time*1000).getHours()).padStart(2, "0"), H));
+  const WD = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  bars($("#cWd"), groupBy(ts, t => WD[(new Date(t.open_time*1000).getDay() + 6) % 7], WD));
+  hbars($("#cSess"), groupBy(ts, t => t.sess, ["Asia (00–07 UTC)","London (07–12)","London+NY (12–16)","New York (16–21)","Rollover (21–24)"]));
+  const D = ["< 1 min","1–5 min","5–15 min","15–60 min","1–4 h","4–24 h","> 1 day"];
+  hbars($("#cDur"), groupBy(ts, t => t.dur < 60 ? D[0] : t.dur < 300 ? D[1] : t.dur < 900 ? D[2] : t.dur < 3600 ? D[3] : t.dur < 14400 ? D[4] : t.dur < 86400 ? D[5] : D[6], D));
+  const P = ["1–5","6–15","16–30","31–60","61–100","> 100"];
+  hbars($("#cTpd"), groupBy(ts, t => t.dayCount <= 5 ? P[0] : t.dayCount <= 15 ? P[1] : t.dayCount <= 30 ? P[2] : t.dayCount <= 60 ? P[3] : t.dayCount <= 100 ? P[4] : P[5], P));
+  const A = ["After a win","After a loss","After a loss, within 5 min","First trade"];
+  hbars($("#cAfter"), groupBy(ts, t => !t.prev ? A[3] : t.prev.win ? A[0] : (t.open_time - t.prev.close_time < 300 ? A[2] : A[1]), A));
+}
+/* table */
+const COLS = [["open_time","Opened",t => tstr(t.open_time)],["account","Account",t => t.account],["symbol","Symbol",t => t.symbol],["side","Side",t => `<span class="${t.dir>0?"pos":"neg"}">${t.side}</span>`],
+  ["lots","Lots",t => t.lots,1],["open_price","Entry",t => t.open_price.toFixed(t.digits),1],["close_price","Exit",t => t.close_price.toFixed(t.digits),1],["dur","Held",t => durStr(t.dur),1],
+  ["net","Net",t => `<span class="${cls(t.net)}">${fmt$(t.net)}</span>`,1],["mfe_usd","Best",t => fmt$(t.mfe_usd),1],["mae_usd","Worst",t => fmt$(-t.mae_usd),1],["r","R",t => t.r == null ? "–" : t.r.toFixed(2),1],
+  ["close_reason","Closed by",t => t.close_reason],["src","Opened by",t => t.src],["main","Why",t => { const dx = diagnose(t); return `<span class="tag ${TAGS[dx.main].s}">${TAGS[dx.main].l}</span>` + (dx.tags.length > 1 ? `<span class="mut"> +${dx.tags.length-1}</span>` : ""); }]];
+let sortK = "open_time", sortD = -1, page = 0; const PS = 100;
+function renderTable(ts) {
+  const r = $("#fRes").value, tg = $("#fTag").value;
+  let rows = ts.filter(t => (!r || (r === "W") === t.win) && (!tg || diagnose(t).tags.some(g => g.k === tg) || diagnose(t).main === tg));
+  rows.sort((a, b) => { const va = sortK === "main" ? diagnose(a).main : a[sortK], vb = sortK === "main" ? diagnose(b).main : b[sortK]; return (va > vb ? 1 : va < vb ? -1 : 0) * sortD; });
+  const pages = Math.max(1, Math.ceil(rows.length / PS)); page = Math.min(page, pages - 1);
+  $("#tCount").textContent = `${rows.length.toLocaleString()} trades · net ${fmt$(rows.reduce((s, t) => s + t.net, 0))}`;
+  $("#tbl thead").innerHTML = "<tr>" + COLS.map(c => `<th data-k="${c[0]}" class="${c[3] ? "n" : ""}">${c[1]}${sortK === c[0] ? (sortD > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
+  $("#tbl tbody").innerHTML = rows.slice(page*PS, page*PS + PS).map(t => `<tr data-i="${t.i}">` + COLS.map(c => `<td class="${c[3] ? "n" : ""}">${c[2](t)}</td>`).join("") + "</tr>").join("");
+  $("#pInfo").textContent = `page ${page+1} / ${pages}`;
+}
+$("#tbl thead").onclick = e => { const k = e.target.closest("th")?.dataset.k; if (!k) return; if (sortK === k) sortD = -sortD; else { sortK = k; sortD = -1; } renderTable(CUR); };
+$("#pPrev").onclick = () => { page = Math.max(0, page - 1); renderTable(CUR); };
+$("#pNext").onclick = () => { page++; renderTable(CUR); };
+$("#fRes").onchange = $("#fTag").onchange = () => { page = 0; renderTable(CUR); };
+
+/* ---------- trade detail ---------- */
+const BARS = {}, waiting = {};
+window.JBARS_add = (n, obj) => { BARS[n] = obj; (waiting[n] || []).forEach(f => f()); delete waiting[n]; };
+function loadBars(t) { return new Promise(res => {
+  if (BARS[t.chunk]) return res(BARS[t.chunk][t.i] || []);
+  if (!waiting[t.chunk]) { waiting[t.chunk] = []; const s = document.createElement("script"); s.src = `${window.JBASE}bars/c${t.chunk}.js`; s.onerror = () => { (waiting[t.chunk]||[]).forEach(f => f()); }; document.body.appendChild(s); }
+  waiting[t.chunk].push(() => res((BARS[t.chunk] || {})[t.i] || []));
+}); }
+function candles(cv, t, B) {
+  const [x, w, h] = setup(cv), pad = {l:70, r:70, t:14, b:26};
+  if (!B.length) { x.fillStyle = C.muted; x.fillText("No price history available from MT5 for this trade.", 20, 30); return; }
+  const lvls = [t.open_price, t.close_price, t.sl, t.tp].filter(v => v), lo0 = Math.min(...B.map(b => b[3]), ...lvls), hi0 = Math.max(...B.map(b => b[2]), ...lvls);
+  const m = (hi0 - lo0) * 0.04, lo = lo0 - m, hi = hi0 + m, dg = t.digits;
+  const Y = yAxis(x, w, h, pad, lo, hi, v => v.toFixed(dg)), bw = (w - pad.l - pad.r) / B.length, X = i => pad.l + i*bw + bw/2;
+  const idx = ts => { let k = 0; for (let i = 0; i < B.length; i++) if (B[i][0] <= ts) k = i; return k; };
+  const i0 = idx(t.open_time), i1 = idx(t.close_time);
+  x.fillStyle = t.win ? "rgba(38,194,129,.08)" : "rgba(242,85,90,.08)"; x.fillRect(X(i0) - bw/2, pad.t, (i1 - i0 + 1)*bw, h - pad.t - pad.b);
+  B.forEach((b, i) => { const up = b[4] >= b[1]; x.strokeStyle = x.fillStyle = up ? C.green : C.red;
+    x.beginPath(); x.moveTo(X(i), Y(b[2])); x.lineTo(X(i), Y(b[3])); x.stroke();
+    const yo = Y(Math.max(b[1], b[4])), yc = Y(Math.min(b[1], b[4])); x.fillRect(X(i) - Math.max(bw*0.35, 0.5), yo, Math.max(bw*0.7, 1), Math.max(yc - yo, 1)); });
+  const line = (v, col, lab) => { if (!v) return; x.strokeStyle = col; x.setLineDash([5, 4]); x.beginPath(); x.moveTo(pad.l, Y(v)); x.lineTo(w - pad.r, Y(v)); x.stroke(); x.setLineDash([]);
+    x.fillStyle = col; x.textAlign = "left"; x.textBaseline = "middle"; x.fillText(lab + " " + v.toFixed(dg), w - pad.r + 4, Y(v)); };
+  line(t.sl, C.red, "SL"); line(t.tp, C.green, "TP"); line(t.open_price, C.blue, "IN");
+  const tri = (i, v, up, col) => { x.fillStyle = col; x.beginPath(); const cx = X(i), cy = Y(v); if (up) { x.moveTo(cx, cy); x.lineTo(cx - 7, cy + 12); x.lineTo(cx + 7, cy + 12); } else { x.moveTo(cx, cy); x.lineTo(cx - 7, cy - 12); x.lineTo(cx + 7, cy - 12); } x.fill(); };
+  tri(i0, t.open_price, t.dir === 1, C.blue);
+  x.fillStyle = C.gold; x.beginPath(); x.arc(X(i1), Y(t.close_price), 6, 0, 7); x.fill();
+  if (t.mfe_time) { const im = idx(t.mfe_time), v = t.open_price + t.dir*t.mfe_px; x.strokeStyle = C.purple; x.lineWidth = 2; x.beginPath(); x.arc(X(im), Y(v), 7, 0, 7); x.stroke(); x.lineWidth = 1;
+    x.fillStyle = C.purple; x.textAlign = "center"; x.textBaseline = t.dir === 1 ? "bottom" : "top"; x.fillText("best " + fmt$(t.mfe_usd), X(im), Y(v) + (t.dir === 1 ? -10 : 10)); }
+  x.fillStyle = C.muted; x.textAlign = "center"; x.textBaseline = "top";
+  for (let k = 0; k <= 5; k++) { const i = Math.round(k/5*(B.length - 1)); const d = new Date(B[i][0]*1000); x.fillText(d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) + (k === 0 || k === 5 ? " " + dkey(B[i][0]).slice(5) : ""), X(i), h - pad.b + 6); }
+  hover(cv, mx => { const i = Math.floor((mx - pad.l) / bw), b = B[i]; if (!b) return null; const pl = (b[4] - t.open_price) * t.dir * t.k;
+    return `${tstr(b[0])}\nO ${b[1]}  H ${b[2]}\nL ${b[3]}  C ${b[4]}` + (i >= i0 && i <= i1 ? `\nopen P&L at close ≈ ${fmt$(pl)}` : ""); });
+}
+async function openTrade(t) {
+  const dx = diagnose(t), m = t.ctx && t.ctx.m15, h1 = t.ctx && t.ctx.h1, acc = ACC[t.account] || {};
+  const f = (l, v) => `<div><b>${l}</b>${v}</div>`;
+  $("#mbox").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:17px">${t.side} ${t.lots} ${t.symbol} · <span class="${cls(t.net)}">${fmt$(t.net)}</span> <span class="mut" style="font-size:13px">#${t.id} · account ${t.account} ${acc.real ? "(REAL)" : "(demo)"}</span></h2><button id="mClose">✕ Close</button></div>
+    <div class="verdict ${t.win ? "W" : "L"}">${esc(verdictText(t))}</div>
+    <canvas id="cTrade" height="380"></canvas>
+    <div class="note">Blue triangle = entry · gold dot = exit · purple ring = best price reached · shaded = time in trade · chart timeframe <span id="tfLbl">${t.bars_tf}</span></div>
+    <div class="facts">${f("Opened", tstr(t.open_time))}${f("Closed", tstr(t.close_time))}${f("Held", durStr(t.dur))}${f("Entry → exit", `${t.open_price.toFixed(t.digits)} → ${t.close_price.toFixed(t.digits)}`)}
+      ${f("Stop loss", t.sl ? t.sl.toFixed(t.digits) + ` (${fmt$(-t.risk_usd)} risk)` : '<span class="neg">none</span>')}${f("Take profit", t.tp ? t.tp.toFixed(t.digits) : "none")}
+      ${f("R multiple", t.r == null ? "–" : t.r.toFixed(2) + "R")}${f("Best / worst", `<span class="pos">${fmt$(t.mfe_usd)}</span> / <span class="neg">${fmt$(-t.mae_usd)}</span>`)}
+      ${f("Gross / costs", `${fmt$(t.profit)} / ${fmt$(t.swap + t.commission)}`)}${f("Balance before", fmt$(t.bal, false))}${f("Opened by", esc(t.src))}${f("Closed by", esc(t.close_reason))}
+      ${f("M15 trend", m ? (m.trend > 0 ? "UP" : m.trend < 0 ? "DOWN" : "flat") + (m.with_trend === true ? " ✓ with" : m.with_trend === false ? " ✗ against" : "") : "–")}
+      ${f("H1 trend", h1 ? (h1.trend > 0 ? "UP" : h1.trend < 0 ? "DOWN" : "flat") + (h1.with_trend === true ? " ✓ with" : h1.with_trend === false ? " ✗ against" : "") : "–")}
+      ${f("M15 RSI / ATR", m ? `${m.rsi?.toFixed(0)} / ${m.atr?.toFixed(t.digits)}` : "–")}${f("Session", t.sess)}${f("Comment", esc(t.comment_in || "–") + (t.comment_out ? " → " + esc(t.comment_out) : ""))}
+      ${f("Trades that day", t.dayCount)}</div>
+    <h3 style="margin:14px 0 4px">${t.win ? "How this profit was made" : "Why this trade lost"}</h3>
+    <ul class="why">${dx.tags.length ? dx.tags.map(g => `<li><span class="tag ${TAGS[g.k].s}">${TAGS[g.k].l}</span> ${esc(g.detail)} <span class="mut">${esc(TAGS[g.k].d)}</span></li>`).join("") : `<li class="mut">${TAGS[dx.main].d}</li>`}</ul>
+    ${t.prev ? `<p class="note">Previous trade on this account: ${fmt$(t.prev.net)} closed ${durStr(Math.max(0, t.open_time - t.prev.close_time))} before this one opened.</p>` : ""}`;
+  $("#modal").style.display = "flex"; $("#mClose").onclick = closeModal;
+  const B = await loadBars(t); candles($("#cTrade"), t, B);
+}
+const closeModal = () => { $("#modal").style.display = "none"; tip.style.display = "none"; };
+$("#modal").onclick = e => { if (e.target.id === "modal") closeModal(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+document.addEventListener("click", e => {
+  const r = e.target.closest("[data-i]"); if (r && !e.target.closest("#mbox")) return openTrade(T[+r.dataset.i]);
+  const tg = e.target.closest("[data-tag]"); if (tg) { $("#fTag").value = tg.dataset.tag; $("#fRes").value = ""; showTab("trades"); }
+});
+
+/* ---------- tabs & refresh ---------- */
+let TAB = "ov";
+function showTab(k) { TAB = k; document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === k));
+  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== "t-" + k); page = 0; render(); }
+$("#tabs").onclick = e => { const b = e.target.closest("button"); if (b) showTab(b.dataset.t); };
+function render() {
+  CUR = filtered();
+  if (TAB === "ov") renderOverview(CUR); else if (TAB === "loss") renderLoss(CUR); else if (TAB === "win") renderWin(CUR); else if (TAB === "time") renderTime(CUR); else renderTable(CUR);
+}
+["#fAcc","#fSym","#fSide","#fSrc","#fFrom","#fTo"].forEach(s => $(s).onchange = render);
+$("#fReset").onclick = () => { resetF(); render(); };
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(render, 150); });
+render();
+</script>
+</body>
+</html>
